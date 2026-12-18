@@ -543,7 +543,9 @@ func expandContainerGroupDiagnostics(input []any) *containerinstance.ContainerGr
 			metadata[k] = v.(string)
 		}
 
-		logAnalytics.Metadata = &metadata
+		if len(metadata) > 0 {
+			logAnalytics.Metadata = &metadata
+		}
 	}
 
 	return &containerinstance.ContainerGroupDiagnostics{LogAnalytics: &logAnalytics}

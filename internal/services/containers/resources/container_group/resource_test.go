@@ -258,11 +258,30 @@ func TestAccContainerGroup_logTypeUnset(t *testing.T) {
 
 	data.ResourceTest(t, r, []acceptance.TestStep{
 		{
-			Config: r.logTypeUnset(data),
+			Config: r.logAnalytics(data, "null"),
 			Check: acceptance.ComposeTestCheckFunc(
 				check.That(data.ResourceName).ExistsInAzure(r),
 				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.#").HasValue("1"),
 				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.log_type").HasValue(""),
+				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.metadata.%").HasValue("0"),
+				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.workspace_id").Exists(),
+				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.workspace_key").Exists(),
+			),
+		},
+		data.ImportStep("diagnostics.0.log_analytics.0.workspace_key"),
+	})
+}
+
+func TestAccContainerGroup_logTypeContainerInstanceLogs(t *testing.T) {
+	data := acceptance.BuildTestData(t, "azurerm_container_group", "test")
+	r := ContainerGroupResource{}
+
+	data.ResourceTest(t, r, []acceptance.TestStep{
+		{
+			Config: r.logAnalytics(data, `"ContainerInstanceLogs"`),
+			Check: acceptance.ComposeTestCheckFunc(
+				check.That(data.ResourceName).ExistsInAzure(r),
+				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.log_type").HasValue("ContainerInstanceLogs"),
 				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.metadata.%").HasValue("0"),
 				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.workspace_id").Exists(),
 				check.That(data.ResourceName).Key("diagnostics.0.log_analytics.0.workspace_key").Exists(),
@@ -1389,7 +1408,7 @@ resource "azurerm_container_group" "test" {
 `, data.RandomInteger, data.Locations.Primary, data.RandomInteger)
 }
 
-func (ContainerGroupResource) logTypeUnset(data acceptance.TestData) string {
+func (ContainerGroupResource) logAnalytics(data acceptance.TestData, logType string) string {
 	return fmt.Sprintf(`
 provider "azurerm" {
   features {}
@@ -1426,6 +1445,7 @@ resource "azurerm_container_group" "test" {
 
   diagnostics {
     log_analytics {
+      log_type      = %s
       workspace_id  = azurerm_log_analytics_workspace.test.workspace_id
       workspace_key = azurerm_log_analytics_workspace.test.primary_shared_key
     }
@@ -1435,7 +1455,7 @@ resource "azurerm_container_group" "test" {
     environment = "Testing"
   }
 }
-`, data.RandomInteger, data.Locations.Primary, data.RandomInteger, data.RandomInteger)
+`, data.RandomInteger, data.Locations.Primary, data.RandomInteger, data.RandomInteger, logType)
 }
 
 func (ContainerGroupResource) linuxBasicMultipleContainers(data acceptance.TestData) string {
